@@ -1,0 +1,116 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgis/postgis:16-3.4
+    container_name: civicsense-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: civicsense
+      POSTGRES_USER: civicadmin
+      POSTGRES_PASSWORD: civic_secure_pass_2026
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - civicsense-net
+
+  redis:
+    image: redis:7-alpine
+    container_name: civicsense-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - civicsense-net
+
+  minio:
+    image: minio/minio:RELEASE.2024-05-10T01-41-38Z
+    container_name: civicsense-minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin_secure_2026
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_data:/data
+    networks:
+      - civicsense-net
+
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    container_name: civicsense-rabbitmq
+    restart: unless-stopped
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    networks:
+      - civicsense-net
+
+  ml-service:
+    build:
+      context: ./ml-service
+      dockerfile: Dockerfile
+    container_name: civicsense-ml-service
+    restart: unless-stopped
+    environment:
+      - MOCK_ML=true
+      - PORT=8000
+    ports:
+      - "8000:8000"
+    networks:
+      - civicsense-net
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: civicsense-backend
+    restart: unless-stopped
+    depends_on:
+      - postgres
+      - redis
+      - rabbitmq
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/civicsense
+      SPRING_DATASOURCE_USERNAME: civicadmin
+      SPRING_DATASOURCE_PASSWORD: civic_secure_pass_2026
+      SPRING_DATA_REDIS_HOST: redis
+      ML_SERVICE_URL: http://ml-service:8000
+    ports:
+      - "8080:8080"
+    networks:
+      - civicsense-net
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: civicsense-frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "3000:80"
+    networks:
+      - civicsense-net
+
+volumes:
+  postgres_data:
+  redis_data:
+  minio_data:
+  rabbitmq_data:
+
+networks:
+  civicsense-net:
+    driver: bridge
