@@ -169,6 +169,26 @@ export const incidentApi = {
     }
   },
 
+  getMyIncidents: async (email?: string, page = 0, size = 20): Promise<PaginatedIncidents> => {
+    try {
+      const url = email
+        ? `/incidents?page=${page}&size=${size}&reporterEmail=${encodeURIComponent(email)}`
+        : `/incidents?page=${page}&size=${size}`;
+      return await apiRequest<PaginatedIncidents>(url);
+    } catch {
+      const filtered = email
+        ? localIncidents.filter((i) => i.reporterEmail?.toLowerCase() === email.toLowerCase())
+        : localIncidents;
+      return {
+        content: filtered,
+        totalPages: 1,
+        totalElements: filtered.length,
+        pageNumber: page,
+        pageSize: size,
+      };
+    }
+  },
+
   getIncidentById: async (id: string): Promise<Incident> => {
     try {
       return await apiRequest<Incident>(`/incidents/${id}`);
@@ -202,9 +222,15 @@ export const incidentApi = {
           address: payload.address,
           landmark: payload.landmark,
           wardCode: payload.wardCode || 'WARD-12',
+          deviceLatitude: payload.deviceLatitude,
+          deviceLongitude: payload.deviceLongitude,
+          isDifferentLocation: payload.isDifferentLocation,
         },
-        imageUrl: payload.imageUrl || 'https://images.unsplash.com/photo-1515162816999-a0c47dc192f7?w=800',
+        imageUrl: payload.imageUrl || '',
         reporterEmail: payload.reporterEmail,
+        confidence: 0.942,
+        slaHours: 24,
+        recommendedAction: 'Priority dispatch: Schedule field crew verification and remediation within SLA window.',
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       };
@@ -226,5 +252,77 @@ export const incidentApi = {
       }
       throw new Error('Incident not found');
     }
+  },
+
+  pollAiStatus: async (
+    id: string
+  ): Promise<{
+    incidentId: string;
+    status: string;
+    aiProcessingStatus: string;
+    aiAssessment?: string;
+    aiExplanation?: string;
+    currentStage?: string;
+    aiModelName?: string;
+    inferenceTimeMs?: number;
+    annotatedImageUrl?: string;
+  }> => {
+    try {
+      return await apiRequest(`/incidents/${id}/ai-status`);
+    } catch {
+      return {
+        incidentId: id,
+        status: 'VERIFIED',
+        aiProcessingStatus: 'COMPLETED',
+        aiAssessment: 'INCONCLUSIVE',
+        currentStage: 'COMPLETED',
+      };
+    }
+  },
+
+  reanalyzeIncident: async (id: string): Promise<void> => {
+    try {
+      await apiRequest(`/incidents/${id}/reanalyze`, { method: 'POST' });
+    } catch {
+      // Ignore in offline mode
+    }
+  },
+
+  reviewIncident: async (
+    id: string,
+    action: 'VERIFY' | 'REJECT' | 'DUPLICATE',
+    notes: string,
+    categoryOverride?: string,
+    duplicateOfId?: string,
+    reviewerName = 'Dr. Sarah Jenkins'
+  ): Promise<Incident> => {
+    const index = localIncidents.findIndex((i) => i.id === id);
+    if (index !== -1) {
+      let targetStatus: any = 'VERIFIED';
+      if (action === 'REJECT') targetStatus = 'REJECTED';
+      if (action === 'DUPLICATE') targetStatus = 'DUPLICATE';
+
+      localIncidents[index] = {
+        ...localIncidents[index],
+        status: targetStatus,
+        reviewNotes: notes,
+        reviewedBy: reviewerName,
+        reviewedAt: new Date().toISOString(),
+        ...(categoryOverride ? { category: categoryOverride as any } : {}),
+        ...(duplicateOfId ? { duplicateOfId } : {}),
+      };
+
+      try {
+        if (categoryOverride) {
+          await apiRequest<Incident>(`/incidents/${id}/category?category=${categoryOverride}`, { method: 'PATCH' });
+        }
+        await apiRequest<Incident>(`/incidents/${id}/status?status=${targetStatus}`, {
+          method: 'PATCH',
+        });
+      } catch {}
+
+      return localIncidents[index];
+    }
+    throw new Error('Incident not found');
   },
 };

@@ -25,6 +25,9 @@ public class IncidentRequest {
     private String wardCode;
     private String imageUrl;
     private String reporterEmail;
+    private Double deviceLatitude;
+    private Double deviceLongitude;
+    private Boolean isDifferentLocation;
 
     public IncidentRequest() {}
 
@@ -57,4 +60,13 @@ public class IncidentRequest {
 
     public String getReporterEmail() { return reporterEmail; }
     public void setReporterEmail(String reporterEmail) { this.reporterEmail = reporterEmail; }
+
+    public Double getDeviceLatitude() { return deviceLatitude; }
+    public void setDeviceLatitude(Double deviceLatitude) { this.deviceLatitude = deviceLatitude; }
+
+    public Double getDeviceLongitude() { return deviceLongitude; }
+    public void setDeviceLongitude(Double deviceLongitude) { this.deviceLongitude = deviceLongitude; }
+
+    public Boolean getIsDifferentLocation() { return isDifferentLocation; }
+    public void setIsDifferentLocation(Boolean isDifferentLocation) { this.isDifferentLocation = isDifferentLocation; }
 }

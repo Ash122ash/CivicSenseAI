@@ -15,6 +15,7 @@ public interface IncidentRepository extends JpaRepository<Incident, String> {
     Page<Incident> findByStatus(IncidentStatus status, Pageable pageable);
     Page<Incident> findByCategory(IncidentCategory category, Pageable pageable);
     List<Incident> findByReporterEmail(String reporterEmail);
+    Page<Incident> findByReporterEmail(String reporterEmail, Pageable pageable);
 
     @Query("SELECT COUNT(i) FROM Incident i WHERE i.status != com.civicsense.incident.model.IncidentStatus.RESOLVED")
     long countPending();

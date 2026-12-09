@@ -30,6 +30,41 @@ public class Incident {
 
     private Double riskScore = 50.0;
     private Integer priorityScore = 50;
+    private Double confidence = 0.0;
+    private Integer slaHours = 48;
+
+    @Column(columnDefinition = "TEXT")
+    private String recommendedAction;
+
+    // AI Verification Audit Fields
+    @Column(length = 32)
+    private String aiProcessingStatus = "QUEUED"; // QUEUED, PROCESSING, COMPLETED, NEEDS_REVIEW, FAILED
+
+    @Column(length = 32)
+    private String aiAssessment = "INCONCLUSIVE"; // EVIDENCE_FOUND, NOT_DETECTED, INCONCLUSIVE
+
+    @Column(columnDefinition = "TEXT")
+    private String aiExplanation;
+
+    @Column(length = 128)
+    private String aiModelId;
+
+    @Column(length = 255)
+    private String aiModelName;
+
+    @Column(columnDefinition = "TEXT")
+    private String annotatedImageUrl;
+
+    @Column(columnDefinition = "TEXT")
+    private String detectionsJson;
+
+    @Column(columnDefinition = "TEXT")
+    private String imageQualityJson;
+
+    @Column(columnDefinition = "TEXT")
+    private String shapFactorsJson;
+
+    private Double inferenceTimeMs;
 
     @Embedded
     private Location location;
@@ -77,6 +112,45 @@ public class Incident {
 
     public Integer getPriorityScore() { return priorityScore; }
     public void setPriorityScore(Integer priorityScore) { this.priorityScore = priorityScore; }
+
+    public Double getConfidence() { return confidence; }
+    public void setConfidence(Double confidence) { this.confidence = confidence; }
+
+    public Integer getSlaHours() { return slaHours; }
+    public void setSlaHours(Integer slaHours) { this.slaHours = slaHours; }
+
+    public String getRecommendedAction() { return recommendedAction; }
+    public void setRecommendedAction(String recommendedAction) { this.recommendedAction = recommendedAction; }
+
+    public String getAiProcessingStatus() { return aiProcessingStatus; }
+    public void setAiProcessingStatus(String aiProcessingStatus) { this.aiProcessingStatus = aiProcessingStatus; }
+
+    public String getAiAssessment() { return aiAssessment; }
+    public void setAiAssessment(String aiAssessment) { this.aiAssessment = aiAssessment; }
+
+    public String getAiExplanation() { return aiExplanation; }
+    public void setAiExplanation(String aiExplanation) { this.aiExplanation = aiExplanation; }
+
+    public String getAiModelId() { return aiModelId; }
+    public void setAiModelId(String aiModelId) { this.aiModelId = aiModelId; }
+
+    public String getAiModelName() { return aiModelName; }
+    public void setAiModelName(String aiModelName) { this.aiModelName = aiModelName; }
+
+    public String getAnnotatedImageUrl() { return annotatedImageUrl; }
+    public void setAnnotatedImageUrl(String annotatedImageUrl) { this.annotatedImageUrl = annotatedImageUrl; }
+
+    public String getDetectionsJson() { return detectionsJson; }
+    public void setDetectionsJson(String detectionsJson) { this.detectionsJson = detectionsJson; }
+
+    public String getImageQualityJson() { return imageQualityJson; }
+    public void setImageQualityJson(String imageQualityJson) { this.imageQualityJson = imageQualityJson; }
+
+    public String getShapFactorsJson() { return shapFactorsJson; }
+    public void setShapFactorsJson(String shapFactorsJson) { this.shapFactorsJson = shapFactorsJson; }
+
+    public Double getInferenceTimeMs() { return inferenceTimeMs; }
+    public void setInferenceTimeMs(Double inferenceTimeMs) { this.inferenceTimeMs = inferenceTimeMs; }
 
     public Location getLocation() { return location; }
     public void setLocation(Location location) { this.location = location; }

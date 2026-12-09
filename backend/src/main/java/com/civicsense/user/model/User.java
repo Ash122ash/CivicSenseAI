@@ -35,6 +35,10 @@ public class User {
 
     public User() {}
 
+    private String department;
+    private String status = "ACTIVE";
+    private Integer activeTasksCount = 0;
+
     public User(String email, String passwordHash, String fullName, Role role, String wardId) {
         this.email = email;
         this.passwordHash = passwordHash;
@@ -66,6 +70,15 @@ public class User {
 
     public boolean isActive() { return active; }
     public void setActive(boolean active) { this.active = active; }
+
+    public String getDepartment() { return department; }
+    public void setDepartment(String department) { this.department = department; }
+
+    public String getStatus() { return status; }
+    public void setStatus(String status) { this.status = status; }
+
+    public Integer getActiveTasksCount() { return activeTasksCount; }
+    public void setActiveTasksCount(Integer activeTasksCount) { this.activeTasksCount = activeTasksCount; }
 
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }

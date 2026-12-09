@@ -1,65 +1,109 @@
 from typing import List, Optional, Dict, Any
 from pydantic import BaseModel, Field
 
+
 class DetectionRequest(BaseModel):
     image_url: Optional[str] = None
-    category_hint: Optional[str] = None
-    latitude: float = Field(..., description="WGS84 Latitude")
-    longitude: float = Field(..., description="WGS84 Longitude")
+    image_path: Optional[str] = None
+    image_base64: Optional[str] = None
+    category_hint: Optional[str] = "POTHOLE"
+    latitude: float = Field(default=12.9716, description="WGS84 Latitude")
+    longitude: float = Field(default=77.5946, description="WGS84 Longitude")
     road_classification: Optional[str] = "ARTERIAL"
-    historical_count: Optional[int] = 5
+    historical_count: Optional[int] = 3
     weather_condition: Optional[str] = "CLEAR"
+
+
+class QualityCheckRequest(BaseModel):
+    image_url: Optional[str] = None
+    image_path: Optional[str] = None
+    image_base64: Optional[str] = None
+
 
 class BoundingBox(BaseModel):
     x: float
     y: float
     width: float
     height: float
+    rel_x1: float = 0.0
+    rel_y1: float = 0.0
+    rel_x2: float = 0.0
+    rel_y2: float = 0.0
     confidence: float
+    confidence_level: str = "MODERATE"
     label: str
+    display_name: str = ""
+
 
 class DetectionResponse(BaseModel):
     category: str
     confidence: float
     bounding_boxes: List[BoundingBox] = []
 
+
+class ImageQualityInfo(BaseModel):
+    width: int
+    height: int
+    megapixels: float
+    sharpness_score: float
+    sharpness_rating: str
+    suitability: str
+    warnings: List[str] = []
+
+
 class SeverityEstimate(BaseModel):
-    level: str # LOW, MEDIUM, HIGH, CRITICAL
-    numerical_score: float # 0.0 to 100.0
+    level: str
+    numerical_score: float
     surface_area_sq_meters: float
     depth_estimate_cm: float
     impact_factors: List[str]
 
+
 class ShapFactor(BaseModel):
     factor: str
-    impact: str # e.g. "+28%"
-    weight: float # normalized value 0.0 - 1.0
+    impact: str
+    weight: float
     description: str
 
+
 class RiskAnalysis(BaseModel):
-    level: str # LOW, MEDIUM, HIGH, CRITICAL
-    score: float # 0.0 to 100.0
+    level: str
+    score: float
     shap_factors: List[ShapFactor]
     summary: str
 
+
 class PriorityAssessment(BaseModel):
-    score: int # 1 to 100
+    score: int
     sla_hours: int
     recommended_action: str
 
+
 class FullMLAnalysisResponse(BaseModel):
+    model_id: str
+    model_name: str
     model_version: str
+    processing_status: str   # COMPLETED | NEEDS_REVIEW | FAILED
+    assessment: str          # EVIDENCE_FOUND | NOT_DETECTED | INCONCLUSIVE
+    explanation: str
     detection: DetectionResponse
     severity: SeverityEstimate
     risk: RiskAnalysis
     priority: PriorityAssessment
-    inference_time_ms: float
+    image_quality: ImageQualityInfo
+    annotated_image_base64: Optional[str] = None
+    preprocess_ms: float = 0.0
+    inference_ms: float = 0.0
+    postprocess_ms: float = 0.0
+    inference_time_ms: float = 0.0
     timestamp: str
+
 
 class PredictionForecastRequest(BaseModel):
     ward_code: str
     issue_type: str
-    horizon_days: int # 7, 30, 90
+    horizon_days: int
+
 
 class PredictionForecastResponse(BaseModel):
     ward_code: str

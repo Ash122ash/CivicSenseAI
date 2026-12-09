@@ -1,48 +1,82 @@
-from typing import List, Dict, Any
+"""Detection-driven severity, risk, and SLA evaluation engine for CivicSense AI."""
+
+from typing import List
 from app.schemas.ml_schemas import (
-    DetectionResponse,
     SeverityEstimate,
     RiskAnalysis,
     PriorityAssessment,
-    ShapFactor
+    ShapFactor,
+    BoundingBox,
 )
 
+
 class RiskEngine:
-    """
-    Multi-factor risk evaluation and priority assignment engine.
-    Synthesizes physical severity, road classification, traffic volume,
-    pedestrian safety zones, and historical maintenance recurrence.
-    """
+    """Computes physical severity from actual ONNX detection geometry + contextual risk heuristics."""
 
     @staticmethod
-    def calculate_severity(category: str, confidence: float) -> SeverityEstimate:
-        category_multipliers = {
-            "POTHOLE": (88.0, 1.4, 12.5, "CRITICAL"),
-            "DAMAGED_ROAD": (82.0, 3.2, 8.0, "HIGH"),
-            "WATERLOGGING": (79.0, 15.0, 20.0, "HIGH"),
-            "ROAD_CRACK": (55.0, 0.8, 4.0, "MEDIUM"),
-            "OVERFLOWING_BIN": (62.0, 2.0, 0.0, "MEDIUM"),
-            "GARBAGE_ACCUMULATION": (68.0, 4.5, 0.0, "MEDIUM"),
-            "BROKEN_STREETLIGHT": (72.0, 0.0, 0.0, "HIGH"),
-            "DAMAGED_SIDEWALK": (64.0, 2.2, 5.0, "MEDIUM")
+    def calculate_severity(
+        category: str,
+        confidence: float,
+        detections: List[BoundingBox],
+        orig_width: int,
+        orig_height: int,
+    ) -> SeverityEstimate:
+        norm = (category or "OTHER").upper()
+        img_area = max(1.0, float(orig_width * orig_height))
+        total_box_area = sum(max(0.0, d.width * d.height) for d in detections)
+        area_ratio = min(1.0, total_box_area / img_area)
+        det_count = len(detections)
+
+        base_by_cat = {
+            "POTHOLE": 58.0,
+            "WATER_PIPELINE_LEAKAGE": 65.0,
+            "WATERLOGGING": 60.0,
+            "DAMAGED_ROAD": 55.0,
+            "BROKEN_STREETLIGHT": 52.0,
+            "GARBAGE_ACCUMULATION": 48.0,
+            "OVERFLOWING_BIN": 45.0,
+            "ROAD_CRACK": 42.0,
+            "DAMAGED_SIDEWALK": 44.0,
+            "OTHER": 38.0,
         }
+        base = base_by_cat.get(norm, 40.0)
 
-        score, area, depth, level = category_multipliers.get(
-            category, (60.0, 1.0, 5.0, "MEDIUM")
-        )
+        if det_count > 0:
+            # Scale severity dynamically using actual detected coverage, count, and confidence
+            score = min(
+                98.0,
+                round(base + (area_ratio * 65.0) + min(15.0, det_count * 4.5) + (confidence * 10.0), 1),
+            )
+            est_area_m2 = round(max(0.15, area_ratio * 8.5), 2)
+            est_depth_cm = round(max(2.0, min(22.0, 4.0 + area_ratio * 28.0)), 1) if "POTHOLE" in norm or "ROAD" in norm else 0.0
+            impact_factors = [
+                f"{det_count} defect region(s) detected covering {round(area_ratio * 100, 1)}% of frame",
+                f"Peak CV confidence: {round(confidence * 100, 1)}%",
+                f"Relative surface footprint estimate: {est_area_m2} m²",
+            ]
+        else:
+            score = round(base, 1)
+            est_area_m2 = 0.0
+            est_depth_cm = 0.0
+            impact_factors = [
+                "No bounding-box geometry extracted; baseline category severity applied pending manual review"
+            ]
 
-        impact_factors = [
-            f"Surface cavity area: {area:.1f} m²",
-            f"Depth estimation: {depth:.1f} cm",
-            "High structural displacement detected"
-        ]
+        if score >= 82.0:
+            level = "CRITICAL"
+        elif score >= 68.0:
+            level = "HIGH"
+        elif score >= 45.0:
+            level = "MEDIUM"
+        else:
+            level = "LOW"
 
         return SeverityEstimate(
             level=level,
             numerical_score=score,
-            surface_area_sq_meters=area,
-            depth_estimate_cm=depth,
-            impact_factors=impact_factors
+            surface_area_sq_meters=est_area_m2,
+            depth_estimate_cm=est_depth_cm,
+            impact_factors=impact_factors,
         )
 
     @staticmethod
@@ -50,17 +84,18 @@ class RiskEngine:
         category: str,
         severity_score: float,
         road_classification: str,
-        historical_count: int
+        historical_count: int,
+        detection_count: int = 0,
     ) -> RiskAnalysis:
-        # Weights
         road_weights = {
-            "ARTERIAL": 1.3,
-            "HIGHWAY": 1.4,
-            "RESIDENTIAL": 0.9,
-            "LOCAL": 0.8
+            "ARTERIAL": 1.25,
+            "HIGHWAY": 1.35,
+            "RESIDENTIAL": 0.95,
+            "LOCAL": 0.85,
         }
-        multiplier = road_weights.get(road_classification, 1.0)
-        base_risk = min(100.0, (severity_score * 0.7 + historical_count * 2.5) * (multiplier / 1.1))
+        multiplier = road_weights.get((road_classification or "ARTERIAL").upper(), 1.0)
+        raw_risk = (severity_score * 0.72 + min(10, historical_count) * 2.2) * (multiplier / 1.05)
+        base_risk = round(min(99.0, max(15.0, raw_risk)), 1)
 
         if base_risk >= 85:
             level = "CRITICAL"
@@ -71,74 +106,87 @@ class RiskEngine:
         else:
             level = "LOW"
 
+        # Dynamic normalized factor weights
+        sev_w = round(min(0.42, 0.20 + (severity_score / 100.0) * 0.22), 2)
+        road_w = round(0.24 if multiplier >= 1.2 else 0.16, 2)
+        rec_w = round(min(0.22, 0.08 + min(10, historical_count) * 0.014), 2)
+        det_w = round(0.16 if detection_count > 0 else 0.08, 2)
+        rem_w = round(max(0.05, 1.0 - (sev_w + road_w + rec_w + det_w)), 2)
+
+        total_w = sev_w + road_w + rec_w + det_w + rem_w
+        pct = lambda w: f"+{int(round((w / total_w) * 100))}%"
+
         shap_factors = [
             ShapFactor(
-                factor="Traffic Density",
-                impact="+28%",
-                weight=0.28,
-                description=f"Corridor classified as {road_classification} with heavy diurnal vehicular throughput."
+                factor="Physical Severity & Footprint",
+                impact=pct(sev_w),
+                weight=round(sev_w / total_w, 2),
+                description=f"Derived from category profile and {detection_count} detected defect region(s) (score {severity_score}/100).",
             ),
             ShapFactor(
-                factor="Defect Severity & Depth",
-                impact="+24%",
-                weight=0.24,
-                description="Cavity profile presents immediate risk of vehicular tire rupture and loss of control."
+                factor="Road Corridor Exposure",
+                impact=pct(road_w),
+                weight=round(road_w / total_w, 2),
+                description=f"Segment classified as {road_classification} (multiplier {multiplier}x).",
             ),
             ShapFactor(
-                factor="Proximity to Pedestrian / School Zone",
-                impact="+19%",
-                weight=0.19,
-                description="Location within 250m of public school and rapid transit corridor."
+                factor="Historical Recurrence",
+                impact=pct(rec_w),
+                weight=round(rec_w / total_w, 2),
+                description=f"{historical_count} prior sector incidents factored into recurrence weighting.",
             ),
             ShapFactor(
-                factor="Historical Recurrence Index",
-                impact="+15%",
-                weight=0.15,
-                description=f"{historical_count} recurring maintenance tickets logged in this sector over 180 days."
+                factor="CV Evidence Corroboration",
+                impact=pct(det_w),
+                weight=round(det_w / total_w, 2),
+                description="Visual evidence confirmed by ONNX detector." if detection_count > 0 else "Awaiting manual visual confirmation.",
             ),
             ShapFactor(
-                factor="Illumination & Weather Vulnerability",
-                impact="+14%",
-                weight=0.14,
-                description="Sub-optimal night-time lighting elevation amplifies accident susceptibility."
-            )
+                factor="Environmental & Weather Factor",
+                impact=pct(rem_w),
+                weight=round(rem_w / total_w, 2),
+                description="Baseline seasonal surface degradation susceptibility.",
+            ),
         ]
 
         summary = (
-            f"{level} risk identified. Issue located on {road_classification} corridor "
-            f"with heightened hazard index due to vehicle velocity and recurrence history."
+            f"{level} risk ({base_risk}/100) on {road_classification} corridor "
+            f"for {category.replace('_', ' ').lower()}."
         )
 
         return RiskAnalysis(
             level=level,
-            score=round(base_risk, 1),
+            score=base_risk,
             shap_factors=shap_factors,
-            summary=summary
+            summary=summary,
         )
 
     @staticmethod
-    def calculate_priority(risk_score: float) -> PriorityAssessment:
+    def calculate_priority(risk_score: float, assessment: str) -> PriorityAssessment:
+        if assessment != "EVIDENCE_FOUND" and risk_score >= 85:
+            # Cap unconfirmed incidents until human review
+            risk_score = 72.0
+
         if risk_score >= 85:
             return PriorityAssessment(
-                score=min(99, int(risk_score + 3)),
+                score=min(99, int(risk_score + 2)),
                 sla_hours=24,
-                recommended_action="Emergency dispatch: Cold mix patching & safety barriers required within 24 hours."
+                recommended_action="Emergency dispatch: Cold-mix patching & perimeter safety barriers within 24 hours.",
             )
-        elif risk_score >= 70:
+        if risk_score >= 70:
             return PriorityAssessment(
                 score=int(risk_score),
                 sla_hours=48,
-                recommended_action="High priority dispatch: Schedule maintenance team within 48 hours."
+                recommended_action="High priority dispatch: Assign municipal repair crew within 48 hours.",
             )
-        elif risk_score >= 45:
+        if risk_score >= 45:
             return PriorityAssessment(
                 score=int(risk_score),
                 sla_hours=72,
-                recommended_action="Standard maintenance: Assign to routine weekly ward route."
+                recommended_action="Standard maintenance: Include in scheduled 72-hour ward route.",
             )
-        else:
-            return PriorityAssessment(
-                score=int(risk_score),
-                sla_hours=120,
-                recommended_action="Low urgency: Monitor and bundle with next scheduled zone maintenance."
-            )
+        return PriorityAssessment(
+            score=int(risk_score),
+            sla_hours=120,
+            recommended_action="Low urgency: Monitor and bundle into routine weekly zone inspection.",
+        )

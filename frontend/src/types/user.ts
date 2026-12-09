@@ -1,4 +1,4 @@
-export type UserRole = 'CITIZEN' | 'FIELD_WORKER' | 'MUNICIPAL_ADMIN' | 'SUPER_ADMIN';
+export type UserRole = 'CITIZEN' | 'FIELD_WORKER' | 'MUNICIPAL_ADMIN';
 
 export interface User {
   id: string;
@@ -6,6 +6,11 @@ export interface User {
   fullName: string;
   role: UserRole;
   wardId?: string;
+  department?: string;
+  phone?: string;
+  status?: 'ACTIVE' | 'ON_LEAVE' | 'INACTIVE';
+  activeTasksCount?: number;
+  lastActive?: string;
 }
 
 export interface AuthState {

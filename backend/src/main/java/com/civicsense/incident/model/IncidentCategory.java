@@ -9,5 +9,6 @@ public enum IncidentCategory {
     DAMAGED_ROAD,
     BROKEN_STREETLIGHT,
     DAMAGED_SIDEWALK,
+    WATER_PIPELINE_LEAKAGE,
     OTHER
 }

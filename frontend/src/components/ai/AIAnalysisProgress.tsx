@@ -3,15 +3,16 @@ import { CheckCircle2, Circle, Loader2 } from 'lucide-react';
 
 interface AIAnalysisProgressProps {
   currentStep: number; // 1 to 5
+  statusLabel?: string;
 }
 
-export const AIAnalysisProgress: React.FC<AIAnalysisProgressProps> = ({ currentStep }) => {
+export const AIAnalysisProgress: React.FC<AIAnalysisProgressProps> = ({ currentStep, statusLabel }) => {
   const steps = [
-    { title: 'Image Upload & Ingestion', desc: 'Validating metadata & EXIF telemetry' },
-    { title: 'Defect Detection & Segmentation', desc: 'Running YOLOv8 computer vision model' },
-    { title: 'Physical Severity Estimation', desc: 'Calculating surface area & depth cavity' },
-    { title: 'Multi-Factor Risk Analysis', desc: 'Evaluating traffic corridor & zone density' },
-    { title: 'Actionable Priority & SLA Generation', desc: 'Assigning municipal dispatch schedule' },
+    { title: 'Image Validation & Normalization', desc: 'Verifying magic bytes, sharpness, and dimensions' },
+    { title: 'ONNX Computer Vision Inference', desc: 'Running category-specific YOLOv8 / YOLO11 detector' },
+    { title: 'Physical Severity & Footprint', desc: 'Computing detected defect area and confidence bands' },
+    { title: 'Domain Rules & Risk Assessment', desc: 'Applying false-positive guards and corridor weighting' },
+    { title: 'Ticket Sync & Dispatch Readiness', desc: 'Persisting annotated evidence and SLA priority' },
   ];
 
   return (
@@ -19,10 +20,10 @@ export const AIAnalysisProgress: React.FC<AIAnalysisProgressProps> = ({ currentS
       <div className="flex items-center justify-between pb-4 mb-4 border-b border-slate-100">
         <div>
           <h4 className="text-sm font-bold text-slate-900 tracking-tight">
-            AI Automated Diagnostics Pipeline
+            AI Verification Pipeline
           </h4>
           <p className="text-xs text-slate-500">
-            Real-time multi-stage inference & explainability engine
+            {statusLabel || 'Executing ONNX vision model & domain verification rules'}
           </p>
         </div>
         <span className="text-xs font-mono font-semibold px-2.5 py-1 bg-civic-navy-50 text-civic-navy-700 rounded-md border border-civic-navy-100">
@@ -35,7 +36,6 @@ export const AIAnalysisProgress: React.FC<AIAnalysisProgressProps> = ({ currentS
           const stepNum = idx + 1;
           const isDone = currentStep > stepNum;
           const isCurrent = currentStep === stepNum;
-          const isPending = currentStep < stepNum;
 
           return (
             <div key={idx} className="flex items-start gap-3">

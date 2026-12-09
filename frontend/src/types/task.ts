@@ -1,6 +1,22 @@
 import { Incident } from './incident';
 
-export type TaskStatus = 'PENDING' | 'ASSIGNED' | 'IN_PROGRESS' | 'REVIEW_REQUESTED' | 'COMPLETED' | 'CANCELLED';
+export type TaskStatus =
+  | 'PENDING'
+  | 'ASSIGNED'
+  | 'IN_PROGRESS'
+  | 'REVIEW_REQUESTED'
+  | 'REWORK_REQUIRED'
+  | 'COMPLETED'
+  | 'CANCELLED';
+
+export interface TaskStatusHistory {
+  status: TaskStatus;
+  timestamp: string;
+  actor: string;
+  note?: string;
+}
+
+export type TaskHistoryEvent = TaskStatusHistory;
 
 export interface MaintenanceTask {
   id: string;
@@ -17,4 +33,10 @@ export interface MaintenanceTask {
   resolvedAt?: string;
   evidencePhotoUrl?: string;
   evidenceNotes?: string;
+  evidenceQualityJson?: string;
+  verificationNotes?: string;
+  verifiedBy?: string;
+  verifiedAt?: string;
+  reworkReason?: string;
+  statusHistory?: TaskStatusHistory[];
 }

@@ -18,7 +18,9 @@ class YOLODetector:
         "WATERLOGGING",
         "DAMAGED_ROAD",
         "BROKEN_STREETLIGHT",
-        "DAMAGED_SIDEWALK"
+        "DAMAGED_SIDEWALK",
+        "WATER_PIPELINE_LEAKAGE",
+        "OTHER"
     ]
 
     def __init__(self, mock_mode: bool = True):
